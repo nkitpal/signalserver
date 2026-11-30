@@ -132,6 +132,31 @@ CESIUM_ION_TOKEN=            # optional: Cesium World Terrain instead of the loc
 ELEVATION_AUTO_DOWNLOAD=true
 ```
 
+## Offline bundle (one folder, only Docker needed)
+
+On a PC **with** internet and Docker, build a folder that contains the app and
+database images plus the maps, satellite imagery and elevation for an area
+(west south east north, in degrees):
+
+```bash
+scripts/offline-bundle.sh 9.0 47.2 9.8 47.6 stgallen
+```
+
+```powershell
+.\scripts\offline-bundle.ps1 -West 9.0 -South 47.2 -East 9.8 -North 47.6 -Name stgallen
+```
+
+Options: `--street-zoom N` (default 14, 0 = none), `--satellite-zoom N` (default 15,
+max 15, 0 = none), `--elevation dem3,cop30` (add `cop30_buildings` if wanted),
+`--max-tiles N`. Size grows about 4x per extra zoom level, so keep areas small at
+zoom 15. The result is `offline-bundles/<name>/` (compressed images, data and
+load scripts). Copy it to the other PC, which only needs Docker, and run
+`load.ps1` (Windows) or `./load.sh`; then open http://localhost:8080. The
+offline satellite pack is the default base map there. Plots inside the area work
+with no internet; areas outside it have no elevation.
+
+EOX Sentinel-2 imagery (2018+) is CC BY-NC-SA 4.0 (non-commercial use only).
+
 ## Native install (Debian/Ubuntu)
 
 ```bash

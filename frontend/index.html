@@ -30,6 +30,11 @@
           <form id="goto" role="search">
             <input name="q" type="search" placeholder="Go to lat, lon or name…" aria-label="Go to location" />
           </form>
+          <div class="ctl modes" role="group" aria-label="View mode">
+            <button data-mode="3d" aria-pressed="true" title="3D globe">3D</button>
+            <button data-mode="2d" aria-pressed="false" title="Flat 2D map">2D</button>
+            <button data-mode="columbus" aria-pressed="false" title="2.5D view (flat map with terrain)">2.5D</button>
+          </div>
           <label class="ctl">Map
             <select id="imagery" aria-label="Base map"></select>
           </label>

@@ -64,6 +64,7 @@ def create_app(settings: Settings | None = None, with_worker: bool = False) -> F
             "engine_path": s.signalserver_path,
             "elevation_auto_download": s.elevation_auto_download,
             "cesium_ion_token": s.cesium_ion_token,
+            "default_basemap": s.default_basemap,
             "imagery": [
                 {"id": "osm", "name": "Streets", "url": s.imagery_url, "credit": s.imagery_credit},
                 {"id": "satellite", "name": "Satellite", "url": s.satellite_url, "credit": s.satellite_credit},

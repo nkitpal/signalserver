@@ -219,6 +219,7 @@ export interface ViewerConfig {
   engine_path: string;
   elevation_auto_download: boolean;
   cesium_ion_token: string;
+  default_basemap?: string;
   imagery: { id: string; name: string; url: string; credit: string }[];
   palettes: string[];
   elevation_models: Record<ElevationModel, string>;

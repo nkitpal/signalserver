@@ -239,8 +239,8 @@ a.btn { display: inline-block; background: #243041; border: 1px solid var(--line
 .pack-row .actions { margin: 0; flex-wrap: nowrap; }
 
 .ctl.tools { padding: 2px; gap: 2px; }
-.ctl.tools button { background: transparent; border: 0; padding: 4px 8px; font-size: 12px; color: var(--muted); }
-.ctl.tools button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.ctl.tools button, .ctl.modes button { background: transparent; border: 0; padding: 4px 8px; font-size: 12px; color: var(--muted); }
+.ctl.tools button[aria-pressed="true"], .ctl.modes button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .measuring #globe { cursor: crosshair; }
 
 .inspector {
