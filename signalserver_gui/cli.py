@@ -97,7 +97,7 @@ def main(argv: list[str] | None = None) -> None:
     p_off.add_argument("--street-zoom", type=int, default=14, help="0 = no street map")
     p_off.add_argument("--satellite-zoom", type=int, default=15, help="0 = no satellite imagery")
     p_off.add_argument("--elevation", default="dem3,cop30",
-                       help="comma-separated models: dem3, cop30, cop30_buildings ('' = none)")
+                       help="comma-separated models: dem3, cop30, cop30_buildings, or none")
     p_off.add_argument("--max-tiles", type=int, default=5_000_000, help="safety limit per map pack")
 
     p_el = sub.add_parser("elevation", help="elevation data tools")
@@ -189,7 +189,7 @@ def offline_prepare(args, settings) -> None:
                 db.add(pack)
                 db.commit()
             (build_pack if kind == "vector" else build_raster_pack)(db, settings, pack.id, bar(name))
-    models = [m.strip() for m in args.elevation.split(",") if m.strip()]
+    models = [m.strip() for m in args.elevation.split(",") if m.strip() and m.strip() != "none"]
     tiles = tiles_for_bbox(*box)
     for model in models:
         print(f"Elevation {model}: {len(tiles)} tile(s)", flush=True)

@@ -155,6 +155,20 @@ load scripts). Copy it to the other PC, which only needs Docker, and run
 offline satellite pack is the default base map there. Plots inside the area work
 with no internet; areas outside it have no elevation.
 
+Different detail per region (e.g. low detail for a whole country, high detail for a
+few regions): download each area with `-DownloadOnly` and its own `-Area` label, then
+write the bundle once with `-ExportOnly`. Where areas overlap, the more detailed
+imagery is shown on top.
+
+```powershell
+.\scripts\offline-bundle.ps1 -Name india -Area "India" -West 68 -South 6 -East 98 -North 37 -SatelliteZoom 12 -Elevation dem3 -DownloadOnly
+.\scripts\offline-bundle.ps1 -Name india -Area "Ladakh" -West 73 -South 32 -East 80 -North 37 -SatelliteZoom 14 -DownloadOnly
+.\scripts\offline-bundle.ps1 -Name india -ExportOnly
+```
+
+(Linux/macOS: `AREA=... DOWNLOAD_ONLY=1 scripts/offline-bundle.sh ...`, then
+`EXPORT_ONLY=1 scripts/offline-bundle.sh 0 0 0 0 india`.)
+
 EOX Sentinel-2 imagery (2018+) is CC BY-NC-SA 4.0 (non-commercial use only).
 
 ## Native install (Debian/Ubuntu)

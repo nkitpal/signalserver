@@ -151,7 +151,10 @@ export class Globe {
     this.baseLayers = [];
     if (id === "none") return;
     if (id === "offline_sat") {
-      for (const p of this.packs.filter((x) => x.ready && x.kind === "raster" && x.tiles_url)) {
+      // Most detailed packs last, so they are drawn on top where packs overlap.
+      const raster = this.packs.filter((x) => x.ready && x.kind === "raster" && x.tiles_url)
+        .sort((a, b) => a.max_zoom - b.max_zoom);
+      for (const p of raster) {
         this.baseLayers.push(layers.addImageryProvider(new UrlTemplateImageryProvider({
           // No rectangle: clipped edge tiles get stretched by Cesium; the server sends
           // transparent tiles outside the pack instead.
@@ -162,7 +165,7 @@ export class Globe {
       return;
     }
     if (id === "offline") {
-      const ready = this.packs.filter((p) => p.ready && p.kind !== "raster");
+      const ready = this.packs.filter((p) => p.ready && p.kind !== "raster").sort((a, b) => a.max_zoom - b.max_zoom);
       if (!ready.length) return;
       // Low zooms for the whole world from the first pack, detail inside every pack.
       this.baseLayers.push(layers.addImageryProvider(

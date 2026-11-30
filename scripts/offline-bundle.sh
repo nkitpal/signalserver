@@ -10,10 +10,14 @@
 # docker-compose.yml, load.sh, load.ps1, README.txt. Copy that folder to the offline PC.
 #
 # Env: SKIP_BUILD=1 to reuse an existing signalserver-gui:latest image;
-#      COMPOSE_FILES="-f a.yml -f b.yml" to change the compose files used here.
+#      COMPOSE_FILES="-f a.yml -f b.yml" to change the compose files used here;
+#      AREA="label" names the map packs of this area (default NAME);
+#      DOWNLOAD_ONLY=1 downloads without writing the bundle (to add several areas);
+#      EXPORT_ONLY=1 writes the bundle from everything downloaded so far
+#        (area arguments are ignored: EXPORT_ONLY=1 scripts/offline-bundle.sh 0 0 0 0 NAME).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ $# -lt 5 ]]; then sed -n 2,14p "$0"; exit 2; fi
+if [[ $# -lt 5 ]]; then sed -n 2,18p "$0"; exit 2; fi
 W=$1 S=$2 E=$3 N=$4 NAME=$5; shift 5
 PROJECT=ssgbundle
 COMPOSE="docker compose -p $PROJECT ${COMPOSE_FILES:--f docker-compose.yml}"
@@ -31,11 +35,17 @@ docker image inspect "$DB_IMAGE" >/dev/null 2>&1 || docker pull "$DB_IMAGE"
 step "Preparing the database (separate '$PROJECT' volumes; your normal data is untouched)"
 $COMPOSE run --rm migrate
 
-step "Downloading maps, imagery and elevation for [$W, $S, $E, $N]"
-$COMPOSE run --rm --no-deps api signalserver-gui offline-prepare "$W" "$S" "$E" "$N" --name "$NAME" "$@"
+if [[ "${EXPORT_ONLY:-0}" != "1" ]]; then
+  step "Downloading maps, imagery and elevation for ${AREA:-$NAME} [$W, $S, $E, $N]"
+  $COMPOSE run --rm --no-deps api signalserver-gui offline-prepare "$W" "$S" "$E" "$N" --name "${AREA:-$NAME}" "$@"
+fi
 
 step "Stopping the database for a consistent copy"
 $COMPOSE stop
+if [[ "${DOWNLOAD_ONLY:-0}" == "1" ]]; then
+  echo "Downloaded. Add more areas the same way, then: EXPORT_ONLY=1 $0 0 0 0 0 $NAME"
+  exit 0
+fi
 
 mkdir -p "$OUT"
 step "Saving Docker images"
