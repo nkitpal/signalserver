@@ -25,6 +25,7 @@ import {
   NearFarScalar,
   DistanceDisplayCondition,
   KmlDataSource,
+  SceneMode,
   type DataSource,
 } from "cesium";
 import "cesium/Build/Cesium/Widgets/widgets.css";
@@ -126,6 +127,23 @@ export class Globe {
   }
 
   /** Base map: an online tile template id, "offline" (downloaded packs) or "none". */
+  /** Switch between the 3D globe, a flat 2D map and the 2.5D "Columbus" view. */
+  setSceneMode(mode: "3d" | "2d" | "columbus", animate = true) {
+    const scene = this.viewer.scene;
+    const d = animate ? 1.2 : 0;
+    if (mode === "2d") scene.morphTo2D(d);
+    else if (mode === "columbus") scene.morphToColumbusView(d);
+    else scene.morphTo3D(d);
+  }
+
+  /** Calls back with the new mode whenever it changes (also via Cesium's own picker). */
+  onSceneModeChange(cb: (mode: "3d" | "2d" | "columbus") => void) {
+    this.viewer.scene.morphComplete.addEventListener(() => {
+      const m = this.viewer.scene.mode;
+      cb(m === SceneMode.SCENE2D ? "2d" : m === SceneMode.COLUMBUS_VIEW ? "columbus" : "3d");
+    });
+  }
+
   setImagery(id: string) {
     this.baseId = id;
     const layers = this.viewer.imageryLayers;

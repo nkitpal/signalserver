@@ -119,6 +119,24 @@ function setupChrome() {
     if (imagery.value.startsWith("offline") && !state.packs.some((p) => p.ready && (p.kind === "raster") === (imagery.value === "offline_sat")))
       toast("No offline map packs yet: create one in the Data tab", "error");
   });
+  const modeButtons = [...document.querySelectorAll<HTMLButtonElement>(".modes button")];
+  const showMode = (m: string) => modeButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
+  for (const b of modeButtons) {
+    b.addEventListener("click", () => {
+      const m = b.dataset.mode as "3d" | "2d" | "columbus";
+      showMode(m);
+      globe.setSceneMode(m);
+    });
+  }
+  globe.onSceneModeChange((m) => {
+    showMode(m);
+    store.set("mode", m);
+  });
+  const savedMode = store.get("mode");
+  if (savedMode === "2d" || savedMode === "columbus") {
+    showMode(savedMode);
+    globe.setSceneMode(savedMode, false);
+  }
   const exag = document.getElementById("exaggeration") as HTMLInputElement;
   exag.addEventListener("input", () => {
     globe.setExaggeration(Number(exag.value));
