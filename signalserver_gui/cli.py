@@ -87,6 +87,19 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("seed", help="install bundled antennas and colour palettes")
     sub.add_parser("init", help="migrate + seed")
 
+    p_off = sub.add_parser("offline-prepare",
+                           help="download maps, imagery and elevation for an area (for offline bundles)")
+    p_off.add_argument("west", type=float)
+    p_off.add_argument("south", type=float)
+    p_off.add_argument("east", type=float)
+    p_off.add_argument("north", type=float)
+    p_off.add_argument("--name", default="Offline area")
+    p_off.add_argument("--street-zoom", type=int, default=14, help="0 = no street map")
+    p_off.add_argument("--satellite-zoom", type=int, default=15, help="0 = no satellite imagery")
+    p_off.add_argument("--elevation", default="dem3,cop30",
+                       help="comma-separated models: dem3, cop30, cop30_buildings ('' = none)")
+    p_off.add_argument("--max-tiles", type=int, default=5_000_000, help="safety limit per map pack")
+
     p_el = sub.add_parser("elevation", help="elevation data tools")
     el = p_el.add_subparsers(dest="el_cmd", required=True)
     p_fetch = el.add_parser("fetch", help="download and convert tiles for a bounding box")
@@ -126,8 +139,63 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "init":
         migrate()
         seed()
+    elif args.cmd == "offline-prepare":
+        offline_prepare(args, settings)
     elif args.cmd == "elevation":
         _elevation(args, settings)
+
+
+def offline_prepare(args, settings) -> None:
+    """Download everything needed to use an area without internet, synchronously."""
+    from sqlalchemy import select
+
+    from .basemap import build_pack, build_raster_pack, count_tiles
+    from .db import session_scope
+    from .elevation.provider import ElevationProvider
+    from .elevation.tiles import tiles_for_bbox
+    from .models import BasemapPack
+
+    box = (args.west, args.south, args.east, args.north)
+    if not (args.west < args.east and args.south < args.north):
+        sys.exit("Area must satisfy west < east and south < north")
+    settings.basemap_max_tiles = args.max_tiles
+    settings.ensure_dirs()
+
+    def bar(label):
+        last = [-1]
+
+        def show(frac, stage):
+            pct = int(frac * 100)
+            if pct != last[0]:
+                last[0] = pct
+                print(f"  {label}: {pct:3d}%  {stage[:60]}", flush=True)
+        return show
+
+    plan = []
+    if args.street_zoom:
+        plan.append(("vector", min(args.street_zoom, 15), f"{args.name} streets"))
+    if args.satellite_zoom:
+        plan.append(("raster", min(args.satellite_zoom, settings.satellite_pack_max_zoom), f"{args.name} satellite"))
+    for kind, zoom, name in plan:
+        print(f"{name}: {count_tiles(*box, zoom):,} tiles up to zoom {zoom}", flush=True)
+        with session_scope() as db:
+            pack = db.scalar(select(BasemapPack).where(BasemapPack.name == name))
+            if pack is not None and pack.ready:
+                print("  already downloaded, skipping")
+                continue
+            if pack is None:
+                pack = BasemapPack(name=name, west=box[0], south=box[1], east=box[2], north=box[3],
+                                   max_zoom=zoom, kind=kind, tile_format="mvt" if kind == "vector" else "jpg")
+                db.add(pack)
+                db.commit()
+            (build_pack if kind == "vector" else build_raster_pack)(db, settings, pack.id, bar(name))
+    models = [m.strip() for m in args.elevation.split(",") if m.strip()]
+    tiles = tiles_for_bbox(*box)
+    for model in models:
+        print(f"Elevation {model}: {len(tiles)} tile(s)", flush=True)
+        with session_scope() as db:
+            ElevationProvider(settings, db, model=model).ensure_tiles(tiles, bar(model))
+    print("Offline data ready.")
 
 
 def _elevation(args, settings) -> None:

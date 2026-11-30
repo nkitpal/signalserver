@@ -108,7 +108,7 @@ function setupChrome() {
   for (const i of state.config.imagery) imagery.append(h("option", { value: i.id }, i.name));
   imagery.append(h("option", { value: "offline" }, "Offline streets"), h("option", { value: "offline_sat" }, "Offline satellite"),
     h("option", { value: "none" }, "None"));
-  const savedBase = store.get("base");
+  const savedBase = store.get("base") || state.config.default_basemap || null;
   if (savedBase) {
     imagery.value = savedBase;
     globe.setImagery(savedBase);

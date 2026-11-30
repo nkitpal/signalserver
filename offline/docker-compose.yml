@@ -1,0 +1,60 @@
+# Signal Server GUI: offline bundle. Uses only the images loaded from images.tar.gz;
+# nothing is built or downloaded. Started by load.ps1 / load.sh.
+name: signalserver
+
+x-app: &app
+  image: signalserver-gui:latest
+  pull_policy: never
+  restart: unless-stopped
+  environment:
+    SSG_DATABASE_URL: postgresql+psycopg://signalserver:${POSTGRES_PASSWORD:-signalserver}@db:5432/signalserver
+    SSG_DEFAULT_BASEMAP: ${DEFAULT_BASEMAP:-offline_sat}
+    SSG_CESIUM_ION_TOKEN: ""
+  volumes:
+    - appdata:/data
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: signalserver
+      POSTGRES_USER: signalserver
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-signalserver}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U signalserver -d signalserver"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["signalserver-gui", "init"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    command: ["signalserver-gui", "serve"]
+    ports:
+      - "${PORT:-8080}:8080"
+
+  worker:
+    <<: *app
+    command: ["signalserver-gui", "worker"]
+
+volumes:
+  pgdata:
+    external: true
+    name: signalserver_pgdata
+  appdata:
+    external: true
+    name: signalserver_appdata

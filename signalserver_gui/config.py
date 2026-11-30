@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     cors_origins: list[str] = Field(default_factory=list)
     frontend_dist: Path = Path("frontend/dist")
     cesium_ion_token: str = ""
+    # Base map shown when a browser has no saved choice (e.g. "offline_sat" in offline bundles).
+    default_basemap: str = ""
     imagery_url: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
     imagery_credit: str = "© OpenStreetMap contributors"
     satellite_url: str = (
