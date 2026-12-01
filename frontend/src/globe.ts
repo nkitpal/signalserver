@@ -372,6 +372,20 @@ export class Globe {
     this.flyTo(s.latitude, s.longitude, range);
   }
 
+  /** Camera height above sea level, in metres. */
+  cameraAltitude() {
+    return this.viewer.camera.positionCartographic.height;
+  }
+
+  /** Put the camera at an altitude above sea level over a point, looking ahead and down. */
+  flyToAltitude(lat: number, lon: number, altitude: number) {
+    this.viewer.camera.flyTo({
+      destination: Cartesian3.fromDegrees(lon, lat, altitude),
+      orientation: { heading: 0, pitch: CMath.toRadians(-30), roll: 0 },
+      duration: 1.6,
+    });
+  }
+
   flyTo(lat: number, lon: number, range = 25_000) {
     this.viewer.camera.flyTo({
       destination: Cartesian3.fromDegrees(lon, lat - range / 111_000 * 0.9, range * 0.7),

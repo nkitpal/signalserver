@@ -72,9 +72,22 @@ async function main() {
     selectNode({ kind: "station", id });
   };
   const coords = document.getElementById("coords")!;
+  let altTimer = 0;
+  let altSeq = 0;
   globe.onCursor = (lat, lon) => {
-    coords.textContent = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    const pos = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    const eye = ` · eye ${fmtAlt(globe.cameraAltitude())}`;
+    coords.textContent = pos + eye;
     scheduleInspect(lat, lon);
+    // Ground altitude from the same elevation data the propagation model uses.
+    clearTimeout(altTimer);
+    const seq = ++altSeq;
+    altTimer = window.setTimeout(async () => {
+      try {
+        const g = await api.height(lat, lon);
+        if (seq === altSeq) coords.textContent = `${pos} · ground ${Math.round(g.height_m)} m AMSL${eye}`;
+      } catch { /* no elevation here */ }
+    }, 200);
   };
   setupChrome();
   const [projects, antennas, packs] = await Promise.all([api.projects(), api.antennas(), api.basemaps()]);
@@ -149,7 +162,8 @@ function setupChrome() {
   goto.addEventListener("submit", (ev) => {
     ev.preventDefault();
     const q = (goto.elements.namedItem("q") as HTMLInputElement).value.trim();
-    const m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    const m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)(?:\s*[,\s]\s*(\d+(?:\.\d+)?)\s*(km|m)?)?\s*$/i);
+    if (m && m[3]) return globe.flyToAltitude(Number(m[1]), Number(m[2]), Number(m[3]) * (m[4]?.toLowerCase() === "km" ? 1000 : 1));
     if (m) return globe.flyTo(Number(m[1]), Number(m[2]), 30_000);
     const needle = q.toLowerCase();
     const st = state.tree?.stations.find((s) => s.name.toLowerCase().includes(needle));
@@ -291,6 +305,10 @@ function updateComposite() {
 // ---------------------------------------------------------------- hover inspector
 let inspectFrame = 0;
 let inspectAt: [number, number] | null = null;
+function fmtAlt(m: number) {
+  return m >= 10_000 ? `${(m / 1000).toFixed(m >= 100_000 ? 0 : 1)} km` : `${Math.round(m)} m`;
+}
+
 function scheduleInspect(lat: number, lon: number) {
   inspectAt = [lat, lon];
   if (inspectFrame) return;
@@ -529,9 +547,13 @@ function plotCard(p: Plot) {
 }
 
 function stationCard(s: Station) {
+  const where = `${s.latitude.toFixed(5)}, ${s.longitude.toFixed(5)}`;
+  const meta = h("p", { class: "meta" }, `${where} · ${s.height_m} m AGL · ${s.polarization}`);
+  api.height(s.latitude, s.longitude).then((g) => {
+    if (g.height_m) meta.textContent = `${where} · ground ${Math.round(g.height_m)} m · antenna ${s.height_m} m AGL = ${Math.round(g.height_m + s.height_m)} m AMSL · ${s.polarization}`;
+  }).catch(() => undefined);
   return h("article", { class: "card details" },
-    h("header", {}, h("div", {}, h("h3", {}, `📡 ${s.name}`),
-      h("p", { class: "meta" }, `${s.latitude.toFixed(5)}, ${s.longitude.toFixed(5)} · ${s.height_m} m AGL · ${s.polarization}`))),
+    h("header", {}, h("div", {}, h("h3", {}, `📡 ${s.name}`), meta)),
     s.notes ? h("p", { class: "notes" }, s.notes) : null,
     h("div", { class: "actions" },
       h("button", { onclick: () => globe.flyToStation(s) }, "Fly to"),
@@ -968,14 +990,29 @@ function openStationForm(s: Station | null, folderId: number | null, asNew = fal
   const lat = num("latitude", v.latitude, { min: -70, max: 70, required: true });
   const lon = num("longitude", v.longitude, { min: -180, max: 180, required: true });
   const ground = h("small", { class: "meta" }, "");
+  const agl = num("height_m", v.height_m, { min: 0, required: true });
+  const amsl = num("altitude_amsl", undefined, { step: "0.1", placeholder: "needs ground height" });
+  let groundM: number | null = null;
+  const syncAmsl = () => {
+    amsl.disabled = groundM == null;
+    amsl.value = groundM != null && agl.value !== "" ? (groundM + Number(agl.value)).toFixed(1) : "";
+  };
+  agl.addEventListener("input", syncAmsl);
+  amsl.addEventListener("input", () => {
+    if (groundM == null || amsl.value === "") return;
+    agl.value = Math.max(0, Number(amsl.value) - groundM).toFixed(1);
+  });
   const updateGround = async () => {
     if (!lat.value || !lon.value) return;
     try {
       const g = await api.height(Number(lat.value), Number(lon.value));
+      groundM = g.height_m ? g.height_m : null;
       ground.textContent = g.height_m ? `Ground ≈ ${g.height_m} m AMSL` : "Ground height unknown until elevation is downloaded";
     } catch {
+      groundM = null;
       ground.textContent = "";
     }
+    syncAmsl();
   };
   lat.addEventListener("change", updateGround);
   lon.addEventListener("change", updateGround);
@@ -1002,7 +1039,8 @@ function openStationForm(s: Station | null, folderId: number | null, asNew = fal
       ground,
     ),
     h("div", { class: "grid3" },
-      field("Antenna height (m AGL)", num("height_m", v.height_m, { min: 0, required: true })),
+      field("Antenna height (m AGL)", agl),
+      field("or altitude (m AMSL)", amsl),
       field("Polarization", select("polarization", [["vertical", "Vertical"], ["horizontal", "Horizontal"]], v.polarization)),
       field("Rotation (°)", num("rotation_deg", v.rotation_deg, { min: 0, max: 359.9 })),
       field("Downtilt (°)", num("downtilt_deg", v.downtilt_deg, { min: -10, max: 90 })),
